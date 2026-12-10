@@ -6,14 +6,16 @@ import os from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 const here=path.dirname(fileURLToPath(import.meta.url));
-const root=path.resolve(here,'../..');
+const projectRoot=path.resolve(here,'../..');
+let root=projectRoot;
 const lock=JSON.parse(fs.readFileSync(path.join(here,'source-lock.json'),'utf8'));
 const selected=process.argv[2]||'--list';
 if(selected==='--list'){
   for(const [id,p] of Object.entries(lock.optional)) console.log(id+' '+p.commit+' '+p.destination);
   process.exit(0);
 }
-if(process.argv[3]!=='--reviewed') throw Error('Review the pinned source, license and assets first; rerun with --reviewed.');
+const validationOnly=process.argv[3]==='--validate-only';
+if(!validationOnly && process.argv[3]!=='--reviewed') throw Error('Review the pinned source, license and assets first; rerun with --reviewed.');
 const ids=selected==='--all'?Object.keys(lock.optional):[selected];
 function inside(base,relative){
   const resolved=path.resolve(base,relative);
@@ -78,12 +80,16 @@ function install(id){
       fs.writeFileSync(installedSkill,'---\n'+fm[1].slice(0,hookIndex).trimEnd()+'\n---\n'+original.slice(fm[0].length));
       patch='Removed upstream automatic Stop hook from SKILL.md; scripts not executed.';
     }
-    if(/^allowed-tools\s*:/m.test(fs.readFileSync(installedSkill,'utf8').split(/\r?\n---/)[0]))throw Error('Review broad tool authorization before enabling this skill.');
+    if(/^allowed-tools\s*:/m.test(fs.readFileSync(installedSkill,'utf8').match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/)?.[1]||''))throw Error('Review broad tool authorization before enabling this skill.');
     fs.writeFileSync(path.join(staged,'UPSTREAM-SOURCE.json'),JSON.stringify({repository:pack.repository,commit:pack.commit,path:pack.path,license:pack.license,patch},null,2)+'\n',{flag:'wx'});
     try{fs.lstatSync(destination);throw Error('Destination appeared; refusing overwrite');}catch(e){if(e.code!=='ENOENT')throw e;}
     fs.renameSync(staged,destination);
-    console.log('Installed local files: '+id+' @ '+pack.commit);
+    const countFiles=p=>fs.statSync(p).isDirectory()?fs.readdirSync(p).reduce((sum,n)=>sum+countFiles(path.join(p,n)),0):1;
+    console.log('Installed local files: '+id+' @ '+pack.commit+'; files='+countFiles(destination));
   } finally {if(stage)fs.rmSync(stage,{recursive:true,force:true});fs.rmSync(temp,{recursive:true,force:true});}
 }
-for(const id of ids)install(id);
-console.log('File installation finished. No third-party script, hook, runtime package or deployment ran.');
+if(validationOnly)root=fs.mkdtempSync(path.join(os.tmpdir(),'ui-ux-validation-'));
+try {
+  for(const id of ids)install(id);
+  console.log(validationOnly?'Isolated copy validation finished; copied files are temporary.':'File installation finished. No third-party script, hook, runtime package or deployment ran.');
+} finally {if(validationOnly)fs.rmSync(root,{recursive:true,force:true});}

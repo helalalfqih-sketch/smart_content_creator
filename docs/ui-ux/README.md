@@ -23,3 +23,6 @@ The npm source versions in source-lock.json were read from the pinned upstream p
 
 ## Validation
 Review the source hashes and license manifests, verify the branch diff is development-only, and run syntax and installer tests in an approved environment. Runtime install and browser/device regression tests remain NOT TESTED until executed. Existing platform quality gates are mandatory; do not publish or deploy automatically.
+
+## Isolated GitHub Actions verification
+The branch-only UI UX isolated tooling verification workflow checks pinned source copying in a disposable directory (no agent activation or upstream scripts). A separate GitHub-hosted job without an application checkout attempts registry verification, exact CLI installation with lifecycle scripts disabled, CLI help and browser installation/synthetic browser smoke tests. These runners are ephemeral; a successful run does not install local optional files in a future Codespace, persist browser binaries, authorize third-party code execution on a user device, or prove storefront/application regression coverage. Check job conclusions and logs for actual results. No automatic merge or deployment.
