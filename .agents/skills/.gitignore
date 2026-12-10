@@ -1,0 +1,6 @@
+# Local-only optional third-party skill packs; review licenses before distribution.
+/design-taste-frontend/
+/impeccable/
+/transitions-dev/
+/transitions-polish/
+/.ui-ux-stage-*/
